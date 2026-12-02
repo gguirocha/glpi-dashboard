@@ -2,7 +2,7 @@
 
 > **Situação atual**
 > Saúde: 🟢 (1 dia útil adiantado)
-> Fase: Homologação — A5 ok tecnicamente (report de 30/11 saiu completo); mudança nº 2 em andamento (chave da API limitada aos projetos do dono) · Próximo passo: desenvolver e publicar a mudança nº 2, depois G4 aceite e encerramento · Bloqueios: nenhum · Atualizado: 2026-12-02
+> Fase: Homologação — mudança nº 2 desenvolvida e ensaiada (22/22) · Próximo passo: OK para aplicar a v5_3 em produção; depois G4 aceite e encerramento · Bloqueios: nenhum · Atualizado: 2026-12-02
 
 ## 1. Identificação
 | Campo | Valor |
@@ -127,7 +127,7 @@ id 5 = "Bloqueado" no catálogo de situações (conferir em E1).
 | # | Data | Mudança | Impacto (prazo/escopo) | Aprovado por |
 |---|---|---|---|---|
 | 1 | 27/11 | Mesclagem de `links` passa para o servidor (função `api_write_project`) na E4, junto com o deploy do quadro; até lá o CLI mescla no cliente (corrida conhecida, risco baixo: 1 usuário com chave) | sem impacto de prazo; escopo E4 + pequeno ajuste de SQL | Claude (decisão técnica; informada ao gestor no G2 da E3) |
-| 2 | 02/12 | **Chave da API limitada aos projetos do dono:** com chaves entregues a 3 analistas (ids 5–7), cada chave só altera projeto em que o dono (`owner`) é o dono da chave; abrir projeto continua livre (o dono do card = dono da chave); a chave do gestor mantém acesso total. Leitura (`ver`) segue aberta a todas as chaves | escopo: API + função `api_write_project`/migration + testes; prazo: previsto mantido em 04/12 se publicado até lá; G4 depois da mudança | Gestor (02/12, revisão das sugestões do kit) |
+| 2 | 02/12 | **Chave da API limitada aos projetos do dono:** com chaves entregues a 3 analistas (ids 5–7), cada chave só altera projeto em que o dono (`owner`) é o dono da chave; abrir projeto continua livre (o dono do card = dono da chave); a chave do gestor mantém acesso total. Leitura (`ver`) segue aberta a todas as chaves | escopo: API + função `api_write_project`/migration + testes; prazo: previsto mantido em 04/12 se publicado até lá; G4 depois da mudança | Gestor (02/12, revisão das sugestões do kit) — **desenvolvida 02/12**: migration v5_3 + `api-keys.mjs --acesso-total` + dica do 403 na CLI (kit 1.7.0); ensaio em transação desfeita 22/22; ecc:database-reviewer (0 CRITICAL/HIGH; 2 MEDIUM corrigidos: chave sem nome, projeto sem dono; gestor não pode ficar sem acesso total); aguarda OK para aplicar em produção |
 
 ## 12. Implantação e volta atrás
 **E1 (27/11):** cópia CSV de `dashboard_projects` (74 linhas) no OneDrive do projeto → migration v5 (COMMIT).
