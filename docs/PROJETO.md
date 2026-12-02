@@ -2,7 +2,7 @@
 
 > **Situação atual**
 > Saúde: 🟢 (1 dia útil adiantado)
-> Fase: Homologação — G3 liberado, publicando correções · Próximo passo: homologação pelo roteiro docs/HOMOLOGACAO.md (A3, A4, A6) e e-mail de segunda 30/11 (A5) · Bloqueios: nenhum · Atualizado: 2026-11-27
+> Fase: Homologação — mudança nº 2 desenvolvida e ensaiada (22/22) · Próximo passo: OK para aplicar a v5_3 em produção; depois G4 aceite e encerramento · Bloqueios: nenhum · Atualizado: 2026-12-02
 
 ## 1. Identificação
 | Campo | Valor |
@@ -127,6 +127,7 @@ id 5 = "Bloqueado" no catálogo de situações (conferir em E1).
 | # | Data | Mudança | Impacto (prazo/escopo) | Aprovado por |
 |---|---|---|---|---|
 | 1 | 27/11 | Mesclagem de `links` passa para o servidor (função `api_write_project`) na E4, junto com o deploy do quadro; até lá o CLI mescla no cliente (corrida conhecida, risco baixo: 1 usuário com chave) | sem impacto de prazo; escopo E4 + pequeno ajuste de SQL | Claude (decisão técnica; informada ao gestor no G2 da E3) |
+| 2 | 02/12 | **Chave da API limitada aos projetos do dono:** com chaves entregues a 3 analistas (ids 5–7), cada chave só altera projeto em que o dono (`owner`) é o dono da chave; abrir projeto continua livre (o dono do card = dono da chave); a chave do gestor mantém acesso total. Leitura (`ver`) segue aberta a todas as chaves | escopo: API + função `api_write_project`/migration + testes; prazo: previsto mantido em 04/12 se publicado até lá; G4 depois da mudança | Gestor (02/12, revisão das sugestões do kit) — **desenvolvida 02/12**: migration v5_3 + `api-keys.mjs --acesso-total` + dica do 403 na CLI (kit 1.7.0); ensaio em transação desfeita 22/22; ecc:database-reviewer (0 CRITICAL/HIGH; 2 MEDIUM corrigidos: chave sem nome, projeto sem dono; gestor não pode ficar sem acesso total); aguarda OK para aplicar em produção |
 
 ## 12. Implantação e volta atrás
 **E1 (27/11):** cópia CSV de `dashboard_projects` (74 linhas) no OneDrive do projeto → migration v5 (COMMIT).
@@ -176,3 +177,5 @@ CSV de `dashboard_projects` antes do backfill.
 | 2026-11-27 | Com OK do gestor, projetos de teste PRJ-2026-102/103 apagados em transação (9 eventos + 2 projetos; títulos conferidos antes). Nova prévia real: 1 exceção, 12 entregas, 6 individuais, sem testes. Segunda 30/11 07:00 sai no formato novo |
 | 2026-11-27 | E6 iniciada a pedido do gestor: revisão de segurança final e quality gate; correções na branch feat/prj-2026-092-e6 e no kit 1.4.1 (não publicados); roteiro de homologação em docs/HOMOLOGACAO.md |
 | 2026-11-27 | **G3 liberado** pelo gestor (publicar agora, antes de segunda); card 92 → Homologação |
+| 2026-11-27 | Publicado: PR #4 (BUILD_ID s11pPDU-IqJVbWAHINr1p, health 200; cabeçalhos de segurança conferidos; /api sem chave 401; /dev/quadro 404; agendador iniciou; prévia igual: 6 individuais, 1 exceção, 12 entregas). Kit 1.4.1 publicado, instalado e hooks do vault reinstalados (check 366/0). Cota diária gratuita do Gemini esgotada pelas prévias (429) — e-mails saem com texto registrado; cota volta 05:00 BRT, antes do disparo |
+| 2026-11-27 | Homologação com o gestor (navegador do app, gestor logado): A3, A4 e A6 aprovados; A1, A2, A7 por evidência automatizada. Situação do card 92 corrigida para Em homologação pela tela (faltou no G3). Pendente: A5 na segunda 30/11 |
