@@ -2,7 +2,7 @@
 
 > **Situação atual**
 > Saúde: 🟢 (1 dia útil adiantado)
-> Fase: Homologação — mudança nº 2 em produção · Próximo passo: G4 (gestor confirma o recebimento do report de 30/11 e dá o aceite) e encerramento · Bloqueios: nenhum · Atualizado: 2026-12-02
+> Fase: **Encerrado** (02/12/2026) · Próximo passo: revisão de benefícios em 04/01/2027 09:00 (agendada) · Bloqueios: nenhum · Atualizado: 2026-12-02
 
 ## 1. Identificação
 | Campo | Valor |
@@ -59,7 +59,7 @@ id 5 = "Bloqueado" no catálogo de situações (conferir em E1).
 | E3 | Skill registra sem chave mestra (`projeto.mjs` só pela API) | fluxo abrir → G1 → G2 → concluir no projeto de teste; nenhuma `SERVICE_KEY` no script nem no `.ti-mdf.env` | ✔ aprovada (G2 27/11, kit ti-mdf v1.3.1) |
 | E4 | Quadro v2 por fase com saúde, barra, desvio, linha do tempo, indicadores e WIP | A3, A4, A6 provados; 1 consulta com colunas fixas no carregamento; eventos só ao abrir o card | ✔ 27/11 (G2) |
 | E5 | Reports novos (individual e geral de exceções + entregas) | prévia revisada pelo gestor sem envio real; A5 real na segunda 07/12 | ✔ 27/11 (G2) |
-| E6 | Homologação, segurança e encerramento | A1–A7 marcados; revisão de segurança sem CRITICAL/HIGH; vault atualizado; projeto de teste removido | pendente |
+| E6 | Homologação, segurança e encerramento | A1–A7 marcados; revisão de segurança sem CRITICAL/HIGH; vault atualizado; projeto de teste removido | ✔ 02/12 (G4) |
 
 ## 6. Cronograma (previsto × realizado)
 | Marco / etapa | Previsto | Realizado | Desvio |
@@ -69,9 +69,9 @@ id 5 = "Bloqueado" no catálogo de situações (conferir em E1).
 | E2 API (1,25 d) | 30/11–01/12 | 27/11 | −2 dias úteis (adiantada) |
 | E3 Skill pela API (0,5 d) | 02/12 | 27/11 | −3 dias úteis (adiantada) |
 | E4 Quadro v2 (1,25 d) | 02/12–03/12 | 27/11 | −4 dias úteis (adiantada) |
-| E5 Reports (0,75 d) | 04/12 | | |
-| G3 Liberação / E6 | 04/12 | | |
-| G4 Aceite (A5 real) | 07/12 | | |
+| E5 Reports (0,75 d) | 04/12 | 27/11 | −5 dias úteis (adiantada) |
+| G3 Liberação / E6 | 04/12 | 27/11 (G3) · segurança final 27/11 | −5 dias úteis |
+| G4 Aceite (A5 real) | 07/12 | 02/12 (A5 real em 30/11) | −3 dias úteis |
 
 ## 7. Riscos
 | Risco | Prob. | Impacto | Resposta | Dono | Situação |
@@ -89,10 +89,10 @@ id 5 = "Bloqueado" no catálogo de situações (conferir em E1).
 ## 8. Indicadores e benefícios
 | Indicador | Linha de base | Meta | Resultado (encerramento) | Revisão 30 dias |
 |---|---|---|---|---|
-| Projetos ativos com fase e saúde atualizadas sem edição manual | 0% | 100% dos abertos pelo fluxo | | |
-| Tempo do gestor com o status report | ~2 h/semana | ≤ 15 min/semana | | |
-| Projetos cadastrados só no encerramento | 71 de 72 | 0 nos próximos 60 dias | | |
-| Chaves mestras fora do servidor para registrar projetos | 1 (máquina do gestor) | 0 | | |
+| Projetos ativos com fase e saúde atualizadas sem edição manual | 0% | 100% dos abertos pelo fluxo | **80%** (4 de 5 abertos desde 27/11: 092, 106, 107, 108 pela API; o 093 sem nenhum evento pela API) | 04/01/2027 |
+| Tempo do gestor com o status report | ~2 h/semana | ≤ 15 min/semana | report de 30/11 saiu sozinho (6 individuais + geral), sem montagem manual | 04/01/2027 (relato do gestor) |
+| Projetos cadastrados só no encerramento | 71 de 72 | 0 nos próximos 60 dias | **0** desde 27/11 | 04/01/2027 |
+| Chaves mestras fora do servidor para registrar projetos | 1 (máquina do gestor) | 0 | **0** (kit só usa chave pessoal; o instalador remove chave mestra antiga) | 04/01/2027 |
 
 ---
 *Seções 1–8 aprovadas no G1 = Termo de Abertura. Daqui para baixo, preenchido durante a execução.*
@@ -143,14 +143,31 @@ CSV de `dashboard_projects` antes do backfill.
 | Portão | Quem | Data | Ressalvas |
 |---|---|---|---|
 | G1 Escopo (patrocinador + solicitante) | Gestor de Projetos (Guilherme Rocha) | 27/11/2026 | sem ressalvas; inclui as decisões de desenho da seção 9 |
-| G3 Liberação técnica (gestor) | | | |
-| G4 Homologação (solicitante) | | | |
-| Encerramento (patrocinador) | | | |
+| G3 Liberação técnica (gestor) | Guilherme Rocha | 27/11/2026 | mudança nº 2 liberada em 02/12 |
+| G4 Homologação (solicitante) | Guilherme Rocha | 02/12/2026 | A1–A7 ok; report de 30/11 recebido; riscos aceitos: edição ampla de e-mails/destinatários por usuário logado, ECC sem versão fixa, lint antigo fora do escopo |
+| Encerramento (patrocinador) | Guilherme Rocha | 02/12/2026 | revisão de benefícios em 04/01/2027 |
 
 ## 14. Encerramento e lições aprendidas
-—
+**Realizado × previsto:** escopo R1–R10 entregue (R11 fila priorizada ficou para uma v3, como previsto); prazo prometido 04/12 → entregue 27/11 e aceito 02/12, com uma mudança de escopo (nº 2) incluída. 6 etapas, 4 PRs (#1, #2, #3, #4) + PR #5 da mudança nº 2.
+
+**Revisão de benefícios (30 dias):** data 04/01/2027 09:00 (01/01 é feriado) · tarefa `revisao-beneficios-prj092` (confirmada na lista) · evento na agenda da TI `4kpsgmc14hm6ldghro9vrinf10` + cópia por e-mail · medição: `C:\claude\orgs\mundo-dos-ferros\scripts\glpi-dash-indicadores\indicadores_prj092.js` (só leitura)
+
+**O que funcionou**
+- Portões com evidência (ensaio de migration em transação desfeita, prévia do report sem envio, conferência agendada do 1º uso real) — nenhum incidente em produção.
+- Revisões ECC acharam problemas reais antes de produção (CVE crítico do Next, hook do vault com acento, report sem alerta, chave sem nome abrindo brecha).
+- O próprio projeto validou o kit: o que faltou na skill virou o kit 1.5.0–1.7.0.
+
+**O que evitar / repetir diferente**
+- Documento do Projeto dividido entre branches (quase perdeu registros) → regra de branch única no kit 1.5.0.
+- Situação do card esquecida no G3 → comando do G3 passou a levar a situação.
+- Cobertura da camada de integração só no fim (0% até a E6) → pr-test-analyzer por etapa de integração.
+- Prévias repetidas esgotaram a cota gratuita da IA → máximo 2–3 prévias por dia.
+- O PRJ-2026-093 não passou pelo card: projeto conduzido fora do fluxo não aparece no quadro — reforçar com a equipe.
+
+**Pendências entregues à operação:** restringir edição de e-mails de report a administradores (Próximos Passos do vault); ALTER DEFAULT PRIVILEGES no schema public do Supabase do Dash.
 
 ## Diário
+| 2026-12-02 | **G4 aceito** pelo gestor (report de 30/11 recebido); indicadores medidos no banco (só leitura); projeto **encerrado**; documento final docx/pdf no OneDrive; revisão de benefícios agendada para 04/01/2027 (tarefa + agenda da TI + cópia por e-mail) |
 | Data | Evento |
 |---|---|
 | 2026-11-27 | Projeto aberto (card 92); explorer mapeou o módulo de projetos; 4 decisões do gestor (fases, report de exceções, chave só do gestor, prazo 1 semana); planner montou 6 etapas (5 dias úteis) |
