@@ -20,9 +20,12 @@ interface KPICardProps {
     tooltip?: React.ReactNode;
     detail?: React.ReactNode; // Conteúdo de um popover que abre ao CLICAR no ícone de info
     detailTitle?: string; // Cabeçalho do popover de detalhe
+    badge?: React.ReactNode; // Selo ao lado do valor (ex.: faixa da nota de satisfação)
+    subValue?: React.ReactNode; // Linha logo abaixo do valor (ex.: "9 de 73 pesquisas")
+    goalCompareValue?: number | null; // Valor sem arredondar para comparar com a meta (senão usa o texto de `value`)
 }
 
-export function KPICard({ title, value, description, icon: Icon, trend, trendUp, className, goalValue, onGoalChange, isTime, suffix, detail, detailTitle, ...props }: KPICardProps) {
+export function KPICard({ title, value, description, icon: Icon, trend, trendUp, className, goalValue, onGoalChange, isTime, suffix, detail, detailTitle, badge, subValue, goalCompareValue, ...props }: KPICardProps) {
     const [isEditing, setIsEditing] = useState(false);
     const [tempGoal, setTempGoal] = useState(goalValue?.toString() || "");
     const [showDetail, setShowDetail] = useState(false);
@@ -40,7 +43,9 @@ export function KPICard({ title, value, description, icon: Icon, trend, trendUp,
 
     if (goalValue !== undefined && value !== undefined) {
         // Parse current value (remove non-numeric chars)
-        const currentNum = typeof value === 'string' ? parseFloat(value.replace(/[^0-9.]/g, '')) : value;
+        const currentNum = typeof goalCompareValue === 'number'
+            ? goalCompareValue
+            : typeof value === 'string' ? parseFloat(value.replace(/[^0-9.]/g, '')) : value;
 
         if (!isNaN(currentNum)) {
             if (isTime) {
@@ -60,7 +65,11 @@ export function KPICard({ title, value, description, icon: Icon, trend, trendUp,
         <div className={cn("bg-white dark:bg-slate-800 p-6 rounded-xl shadow-sm border border-slate-100 dark:border-slate-700 flex items-start justify-between transition-colors", className)}>
             <div>
                 <h3 className="text-slate-500 dark:text-slate-400 text-sm font-medium mb-1">{title}</h3>
-                <div className="text-3xl font-bold text-slate-800 dark:text-slate-100 tracking-tight">{value}</div>
+                <div className="flex items-center gap-2 flex-wrap">
+                    <div className="text-3xl font-bold text-slate-800 dark:text-slate-100 tracking-tight">{value}</div>
+                    {badge}
+                </div>
+                {subValue && <div className="text-xs text-slate-500 dark:text-slate-400 mt-1">{subValue}</div>}
 
                 {/* Goal Section */}
                 {onGoalChange && (
