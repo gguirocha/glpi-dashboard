@@ -16,6 +16,12 @@ COMMENT ON COLUMN public.dashboard_api_keys.acesso_total IS
 -- chave do Gestor de Projetos (id 3, criada em 27/11/2026)
 UPDATE public.dashboard_api_keys SET acesso_total = true
  WHERE id = 3 AND owner_name = 'Guilherme Rocha' AND revoked_at IS NULL AND acesso_total = false;
+-- falha (e desfaz tudo) se nenhuma chave ativa ficou com acesso total: o gestor não pode ficar travado
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM public.dashboard_api_keys WHERE acesso_total AND revoked_at IS NULL) THEN
+    RAISE EXCEPTION 'nenhuma chave ativa com acesso_total (esperado: id 3 do gestor)';
+  END IF;
+END $$;
 
 CREATE OR REPLACE FUNCTION public.api_write_project(
     p_id       BIGINT,   -- NULL = abrir projeto novo
@@ -82,11 +88,14 @@ BEGIN
   END IF;
 
   -- ---- dono da chave (mudança #2) ----
-  SELECT * INTO chave FROM public.dashboard_api_keys WHERE id = p_key_id;
+  SELECT * INTO chave FROM public.dashboard_api_keys WHERE id = p_key_id FOR SHARE;   -- revogação espera a escrita
   IF NOT FOUND OR chave.revoked_at IS NOT NULL THEN
     RAISE EXCEPTION 'chave inválida ou revogada' USING ERRCODE = '42501';
   END IF;
   dono := lower(btrim(chave.owner_name));
+  IF NOT chave.acesso_total AND coalesce(dono, '') = '' THEN
+    RAISE EXCEPTION 'chave sem nome de dono' USING ERRCODE = '42501';
+  END IF;
   IF NOT chave.acesso_total AND v ? 'owner' THEN
     IF lower(btrim(coalesce(v->>'owner', ''))) <> dono THEN
       RAISE EXCEPTION 'o dono do projeto (Responsável Técnico) tem de ser o dono da chave' USING ERRCODE = '42501';
@@ -123,7 +132,7 @@ BEGIN
     IF NOT FOUND THEN
       RAISE EXCEPTION 'projeto não encontrado' USING ERRCODE = 'P0002';
     END IF;
-    IF NOT chave.acesso_total AND lower(btrim(coalesce(antes.owner, ''))) <> dono THEN
+    IF NOT chave.acesso_total AND (antes.owner IS NULL OR lower(btrim(antes.owner)) <> dono) THEN
       RAISE EXCEPTION 'esta chave só altera projetos em que o dono é você' USING ERRCODE = '42501';
     END IF;
     IF v ? 'baseline_date'
