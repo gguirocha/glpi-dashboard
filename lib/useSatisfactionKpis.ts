@@ -63,8 +63,14 @@ export function useSatisfactionKpis(
     const [loaded, setLoaded] = useState<Loaded>({ key: "", rows: [], error: false, okAt: null, failures: 0 });
     const [prevWa, setPrevWa] = useState<PrevWa>({ key: "", pct: null, error: false });
     const [techs, setTechs] = useState<Techs>({ key: "", links: [], users: [], error: false });
-    /** Batida do poll: refaz as leituras que falharam (técnicos, mês anterior). */
-    const [tick, setTick] = useState(0);
+    /**
+     * Contadores de nova tentativa, só incrementados pelo poll quando a leitura
+     * correspondente está com erro. Monotônicos de propósito: se voltassem a 0
+     * no sucesso, a mudança da dependência dispararia uma segunda leitura à toa.
+     */
+    const [prevWaRetry, setPrevWaRetry] = useState(0);
+    const [techRetry, setTechRetry] = useState(0);
+    const failedRef = useRef({ prevWa: false, tech: false });
 
     const surveysRef = useRef<SurveyRecord[]>([]);
     const cursorRef = useRef<string | null>(null);
@@ -130,7 +136,8 @@ export function useSatisfactionKpis(
         const poll = setInterval(() => {
             if (document.visibilityState !== "visible") return;
             void refresh();
-            setTick((t) => t + 1);
+            if (failedRef.current.prevWa) setPrevWaRetry((n) => n + 1);
+            if (failedRef.current.tech) setTechRetry((n) => n + 1);
         }, REFRESH_INTERVAL_MS);
         const onVisibility = () => {
             if (document.visibilityState === "visible") void refresh();
@@ -146,7 +153,6 @@ export function useSatisfactionKpis(
 
     // Mês anterior do % WhatsApp. Com erro, tenta de novo a cada batida do poll.
     const prevWaFailed = prevWa.key === prevKey && prevWa.error;
-    const prevWaRetry = prevWaFailed ? tick : 0;
     useEffect(() => {
         if (!previousWindow || !enabled) return;
         let cancelled = false;
@@ -172,7 +178,10 @@ export function useSatisfactionKpis(
         [surveys],
     );
     const techFailed = !!answeredKey && techs.key === answeredKey && techs.error;
-    const techRetry = techFailed ? tick : 0;
+    // O poll (closure estável) lê daqui quais leituras precisam de nova tentativa.
+    useEffect(() => {
+        failedRef.current = { prevWa: prevWaFailed, tech: techFailed };
+    }, [prevWaFailed, techFailed]);
     useEffect(() => {
         if (!answeredKey || !enabled) return;
         let cancelled = false;

@@ -32,7 +32,20 @@ describe("clampToCutoff", () => {
         expect(clampToCutoff(w)).toEqual(w);
     });
     it("corte é 01/12/2026 00:00 em Fortaleza (03:00 UTC)", () => {
-        expect(SURVEY_CUTOFF_ISO).toBe("2026-12-01T03:00:00.000Z");
+        expect(Date.parse(SURVEY_CUTOFF_ISO)).toBe(new Date("2026-12-01T00:00:00-03:00").getTime());
+    });
+    it("endIso exatamente no corte ainda entra (janela de um instante)", () => {
+        expect(clampToCutoff({ startIso: "2026-11-01T03:00:00.000Z", endIso: SURVEY_CUTOFF_ISO })).toEqual({
+            startIso: SURVEY_CUTOFF_ISO,
+            endIso: SURVEY_CUTOFF_ISO,
+        });
+    });
+    it("endIso 1 ms antes do corte → null", () => {
+        expect(clampToCutoff({ startIso: "2026-11-01T03:00:00.000Z", endIso: "2026-12-01T02:59:59.999Z" })).toBeNull();
+    });
+    it("startIso exatamente no corte fica igual (sem recorte)", () => {
+        const w = { startIso: SURVEY_CUTOFF_ISO, endIso: "2026-12-10T02:59:59.999Z" };
+        expect(clampToCutoff(w)).toEqual(w);
     });
 });
 
@@ -60,6 +73,15 @@ describe("surveyStats", () => {
         expect(r.avg).toBe(2.5);
         expect(r.distribution).toEqual([0, 0, 0, 0, 1]);
         expect(r.low.map((x) => x.id)).toEqual([1]);
+    });
+    it("sat_date_begin exatamente no corte conta; 1 ms antes não", () => {
+        const r = surveyStats([S(1, 4, SURVEY_CUTOFF_ISO), S(2, 1, "2026-12-01T02:59:59.999Z")]);
+        expect(r.sent).toBe(1);
+        expect(r.avg).toBe(4);
+    });
+    it("sat_date_begin nulo ou inválido não conta", () => {
+        const r = surveyStats([{ ...S(1, 5), sat_date_begin: null }, { ...S(2, 5), sat_date_begin: "lixo" }]);
+        expect(r.sent).toBe(0);
     });
     it("ignora pesquisa enviada antes do corte (defesa extra além do filtro do fetch)", () => {
         const r = surveyStats([S(1, 1, "2026-11-30T12:00:00.000Z"), S(2, 5)]);
