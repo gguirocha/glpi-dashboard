@@ -37,6 +37,7 @@ export const TICKET_COLUMNS = [
     "is_sla_violated",
     "count_cless_one_hour",
     "sla_time_limit",
+    "request_type_id", // PRJ-2026-108: origem (8 = WhatsApp)
     "last_updated",
 ].join(",");
 
@@ -64,6 +65,18 @@ export type DateWindow = { start: string; end: string };
 export const EPOCH_CURSOR = "1970-01-01T00:00:00Z";
 
 /**
+ * Bordas da janela em UTC (ver applyWindow abaixo). null se alguma data for
+ * inválida — campo de data apagado ou digitado pela metade. Chamado durante o
+ * render: nunca pode lançar, senão derruba a página inteira.
+ */
+export function windowBoundsIso(w: DateWindow): { startIso: string; endIso: string } | null {
+    const start = new Date(`${w.start}T00:00:00`);
+    const end = new Date(`${w.end}T23:59:59.999`);
+    if (isNaN(start.getTime()) || isNaN(end.getTime())) return null;
+    return { startIso: start.toISOString(), endIso: end.toISOString() };
+}
+
+/**
  * Limites da janela convertidos para UTC.
  *
  * `date_creation` no Supabase é UTC REAL desde 25/08/2026 — antes o sync do n8n
@@ -77,10 +90,11 @@ export const EPOCH_CURSOR = "1970-01-01T00:00:00Z";
  * usuário.
  */
 function applyWindow<T>(query: T, w: DateWindow): T {
-    const start = new Date(`${w.start}T00:00:00`).toISOString();
-    const end = new Date(`${w.end}T23:59:59.999`).toISOString();
+    const b = windowBoundsIso(w);
+    if (!b) throw new Error(`Janela de datas inválida: ${w.start} a ${w.end}`);
+    const { startIso, endIso } = b;
     // @ts-expect-error — encadeamento do PostgrestFilterBuilder
-    return query.gte("date_creation", start).lte("date_creation", end);
+    return query.gte("date_creation", startIso).lte("date_creation", endIso);
 }
 
 // ──────────────────────────────────────────────────────────────────────────────
@@ -98,7 +112,7 @@ function applyWindow<T>(query: T, w: DateWindow): T {
  */
 const PAGE_SIZE = 1000;
 
-async function fetchAllPages<R>(
+export async function fetchAllPages<R>(
     // eslint-disable-next-line @typescript-eslint/no-explicit-any -- builder do supabase-js não tem tipo público estável
     build: () => any, // PostgrestFilterBuilder já com select + filtros + order
 ): Promise<R[]> {
@@ -177,7 +191,7 @@ export function mergeTickets(current: Ticket[], incoming: Ticket[]): Ticket[] {
 }
 
 /** Maior `last_updated` da lista (ignora nulos). Volta `fallback` se não houver. */
-export function maxLastUpdated(list: Ticket[], fallback: string | null): string | null {
+export function maxLastUpdated(list: { last_updated?: string | null }[], fallback: string | null): string | null {
     let max = fallback;
     for (const t of list) {
         const lu = t.last_updated;
@@ -198,8 +212,9 @@ export function maxLastUpdated(list: Ticket[], fallback: string | null): string 
  */
 // v3 (24/11/2026): caches v2 de janelas grandes guardaram só as 1.000 primeiras
 // linhas (sem paginação) e o delta não completa o que falta — descartar.
-const CACHE_PREFIX = "glpi_tickets_v3_";
-const LEGACY_PREFIXES = ["glpi_tickets_v1_", "glpi_tickets_v2_"];
+// v4 (PRJ-2026-108): entrou request_type_id; cache v3 não tem a coluna.
+const CACHE_PREFIX = "glpi_tickets_v4_";
+const LEGACY_PREFIXES = ["glpi_tickets_v1_", "glpi_tickets_v2_", "glpi_tickets_v3_"];
 const MAX_CACHED_WINDOWS = 4;
 
 /** Limpa caches de versões anteriores (uma vez, no primeiro acesso). */

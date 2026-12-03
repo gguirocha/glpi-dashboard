@@ -12,6 +12,7 @@ import {
   RECONCILE_INTERVAL_MS,
   RECONCILE_ON_FOCUS_MIN_MS,
   fetchTicketsFull,
+  windowBoundsIso,
   fetchTicketsDelta,
   fetchTicketCount,
   fetchTicketIds,
@@ -23,6 +24,10 @@ import {
 import { KPICard } from "./KPICard";
 import { ProjectBoard } from "./ProjectBoard";
 import { TechnicianRankingList } from "./TechnicianRanking";
+import { SatisfactionKPICards } from "./SatisfactionKPICards";
+import { TechnicianSatisfactionChart } from "./TechnicianSatisfactionChart";
+import { useSatisfactionKpis } from "@/lib/useSatisfactionKpis";
+import { clampToCutoff } from "@/lib/satisfaction";
 import { ThemeToggle } from "./ThemeToggle";
 import {
   BarChart3,
@@ -78,6 +83,11 @@ import {
 } from "date-fns";
 import { ptBR } from "date-fns/locale";
 
+/** Telas do modo apresentação (TV). */
+const SLIDE_COUNT = 7;
+/** Referência estável: o Dashboard re-renderiza a cada segundo (contador). */
+const NO_TECHNICIANS: never[] = [];
+
 const COLORS = [
   "#6366f1",
   "#10b981",
@@ -108,6 +118,8 @@ export default function Dashboard() {
   // I will return the original code as no valid, new code to insert was provided.
 
   const [tickets, setTickets] = useState<Ticket[]>([]);
+  // Janela a que `tickets` pertence (PRJ-2026-108: o % WhatsApp não pode usar linhas do período anterior).
+  const [ticketsWindow, setTicketsWindow] = useState<DateWindow | null>(null);
   // Só o TOTAL do mês anterior — as linhas nunca são baixadas (ver lib/tickets.ts)
   const [prevTotalTickets, setPrevTotalTickets] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -120,7 +132,7 @@ export default function Dashboard() {
 
   // Refresh Timer & Goals State
   const [timeLeft, setTimeLeft] = useState(REFRESH_SECONDS);
-  const [goals, setGoals] = useState({ sla: 90, fcr: 80, time: 4 });
+  const [goals, setGoals] = useState({ sla: 90, fcr: 80, time: 4, response: 30 });
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [overdueList, setOverdueList] = useState<any[]>([]);
   const [avg3Months, setAvg3Months] = useState(0);
@@ -144,7 +156,7 @@ export default function Dashboard() {
     let interval: NodeJS.Timeout;
     if (presentationMode) {
       interval = setInterval(() => {
-        setCurrentSlide((prev) => (prev + 1) % 6); // 6 slides: 0 to 5
+        setCurrentSlide((prev) => (prev + 1) % SLIDE_COUNT);
       }, 7000);
     }
     return () => clearInterval(interval);
@@ -169,18 +181,34 @@ export default function Dashboard() {
     const saved = localStorage.getItem("dashboard_goals");
     if (saved) {
       try {
-        setGoals(JSON.parse(saved));
+        // Metas salvas antes do PRJ-2026-108 não têm `response`: completa com o padrão.
+        // Parse aqui dentro (não no updater, que roda fora do try) e só as chaves numéricas conhecidas.
+        const parsed: unknown = JSON.parse(saved);
+        if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+          const p = parsed as Record<string, unknown>;
+          setGoals((g) => {
+            const next = { ...g };
+            for (const k of Object.keys(g) as (keyof typeof g)[]) {
+              const v = p[k];
+              if (typeof v === "number" && Number.isFinite(v)) next[k] = v;
+            }
+            return next;
+          });
+        }
       } catch (e) {
         console.error("Error parsing goals", e);
       }
     }
   }, []);
 
-  const updateGoal = (key: string, val: number) => {
-    const newGoals = { ...goals, [key]: val };
-    setGoals(newGoals);
-    localStorage.setItem("dashboard_goals", JSON.stringify(newGoals));
-  };
+  const updateGoal = useCallback((key: string, val: number) => {
+    setGoals((g) => {
+      const newGoals = { ...g, [key]: val };
+      localStorage.setItem("dashboard_goals", JSON.stringify(newGoals));
+      return newGoals;
+    });
+  }, []);
+  const onResponseGoalChange = useCallback((val: number) => updateGoal("response", val), [updateGoal]);
 
   const formatTimeLeft = () => {
     const m = Math.floor(timeLeft / 60);
@@ -215,6 +243,13 @@ export default function Dashboard() {
       end: format(endOfMonth(prevMonthDate), "yyyy-MM-dd"),
     };
   }, [startDate, endDate]);
+
+  // PRJ-2026-108: pesquisa de satisfação e % WhatsApp (corte em 01/12/2026).
+  const satisfaction = useSatisfactionKpis(currentWindow, previousWindow, tickets, ticketsWindow, !!user);
+  const surveyBeforeCutoff = useMemo(() => {
+    const b = windowBoundsIso(currentWindow); // null = data inválida/apagada → sem dados, sem crash
+    return !b || clampToCutoff(b) === null;
+  }, [currentWindow]);
 
   // Refs: o poll em background lê o estado atual sem precisar se recriar a cada
   // render (e sem capturar estado velho no closure do setInterval).
@@ -323,6 +358,7 @@ export default function Dashboard() {
         prevTotalRef.current = cached.prevTotal;
         lastSeenRef.current = cached.lastSeen ?? EPOCH_CURSOR;
         setTickets(cached.tickets);
+        setTicketsWindow(currentWindow);
         setPrevTotalTickets(cached.prevTotal);
         setLoading(false);
         void refreshDelta(); // pega o que mudou desde o último acesso
@@ -342,6 +378,7 @@ export default function Dashboard() {
         prevTotalRef.current = prevTotal;
         lastSeenRef.current = maxLastUpdated(curr, null) ?? EPOCH_CURSOR;
         setTickets(curr);
+        setTicketsWindow(currentWindow);
         setPrevTotalTickets(prevTotal);
         persistCache();
       } catch (err) {
@@ -865,7 +902,7 @@ export default function Dashboard() {
       {/* Pagination component logic separated for absolute positioning */}
       {presentationMode && (
         <div className="absolute bottom-8 left-1/2 -translate-x-1/2 flex space-x-4 bg-white/50 dark:bg-slate-800/50 p-4 rounded-full backdrop-blur-sm shadow-sm z-50">
-          {[0, 1, 2, 3, 4, 5].map((i) => (
+          {Array.from({ length: SLIDE_COUNT }, (_, i) => i).map((i) => (
             <div
               key={i}
               className={`w-4 h-4 rounded-full transition-all duration-300 ${currentSlide === i ? "bg-indigo-600 dark:bg-indigo-500 scale-125" : "bg-slate-300 dark:bg-slate-600"}`}
@@ -1135,6 +1172,20 @@ export default function Dashboard() {
                 )
               }
             />
+
+            {/* PRJ-2026-108: pesquisa de satisfação e WhatsApp */}
+            <SatisfactionKPICards
+              stats={satisfaction.stats}
+              beforeCutoff={surveyBeforeCutoff}
+              whatsapp={satisfaction.whatsapp}
+              whatsappDeltaPp={satisfaction.whatsappDeltaPp}
+              whatsappReady={satisfaction.whatsappReady}
+              prevWhatsappError={satisfaction.prevWhatsappError}
+              responseGoal={goals.response}
+              onResponseGoalChange={onResponseGoalChange}
+              status={satisfaction.surveyStatus}
+              okAt={satisfaction.surveyOkAt}
+            />
           </div>
         )}
 
@@ -1339,15 +1390,25 @@ export default function Dashboard() {
           </div>
         )}
 
-        {/* Slide 4: Technician Ranking */}
+        {/* Slide 4: Nota média da pesquisa por técnico (PRJ-2026-108) */}
         {(!presentationMode || currentSlide === 4) && (
+          <div className="mb-8 animate-in fade-in zoom-in-95 duration-500">
+            <TechnicianSatisfactionChart
+              data={surveyBeforeCutoff ? NO_TECHNICIANS : satisfaction.byTechnician}
+              error={!surveyBeforeCutoff && satisfaction.techError}
+            />
+          </div>
+        )}
+
+        {/* Slide 5: Technician Ranking */}
+        {(!presentationMode || currentSlide === 5) && (
           <div className="mb-8 min-h-[500px] animate-in fade-in zoom-in-95 duration-500">
             <TechnicianRankingList startDate={startDate} endDate={endDate} />
           </div>
         )}
 
-        {/* Slide 5: Department Projects */}
-        {(!presentationMode || currentSlide === 5) && (
+        {/* Slide 6: Department Projects */}
+        {(!presentationMode || currentSlide === 6) && (
           <div className="animate-in fade-in zoom-in-95 duration-500 pb-20">
             <ProjectBoard />
           </div>

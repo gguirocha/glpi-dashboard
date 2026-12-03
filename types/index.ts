@@ -17,6 +17,8 @@ export interface Ticket {
     sla_time_limit: string | null; // Deadline
     /** Cursor do fetch incremental — ver lib/tickets.ts */
     last_updated: string | null;
+    /** glpi_requesttypes.id (8 = WhatsApp). null até o sync do PRJ-2026-108 passar. */
+    request_type_id?: number | null;
     // Colunas que existem na tabela mas NÃO são buscadas (nenhuma tela usa).
     // Opcionais para não voltarem por acidente ao select — ver TICKET_COLUMNS.
     date_closed?: string | null;
