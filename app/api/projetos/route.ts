@@ -20,10 +20,12 @@ export async function GET(req: NextRequest) {
     if (!check.ok) return check.response;
 
     const params = req.nextUrl.searchParams;
-    for (const k of params.keys()) if (k !== "titulo") return erro(`Parâmetro desconhecido: ${k}`, 400);
+    for (const k of params.keys()) if (k !== "titulo") return erro("Parâmetro desconhecido: use só ?titulo=", 400);
     if (params.getAll("titulo").length > 1) return erro("Informe ?titulo= uma vez só", 400);
     const titulo = (params.get("titulo") ?? "").trim();
     if (titulo.length < 2 || titulo.length > 80) return erro("Informe ?titulo= com 2 a 80 caracteres", 400);
+    // "*" é curinga no PostgREST (vira %): "**" listaria tudo. Caractere de controle faria o banco falhar (500).
+    if (/[*\u0000-\u001f\u007f]/.test(titulo)) return erro("O ?titulo= não aceita * nem caracteres de controle", 400);
 
     const padrao = `%${titulo.replace(/[\\%_]/g, (c) => "\\" + c)}%`;
     const { data, error } = await check.admin

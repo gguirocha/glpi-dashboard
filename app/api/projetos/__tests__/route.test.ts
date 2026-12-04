@@ -155,6 +155,9 @@ describe('GET /api/projetos?titulo=', () => {
     ['titulo longo', '?titulo=' + 'x'.repeat(81)],
     ['parâmetro desconhecido', '?titulo=9920&id=1'],
     ['titulo repetido', '?titulo=9920&titulo=9921'],
+    ['asterisco (curinga do PostgREST)', '?titulo=**'],
+    ['asterisco no meio', '?titulo=ro*ina'],
+    ['caractere de controle', '?titulo=99%0020'],
   ])('consulta inválida (%s) -> 400 sem tocar no banco', async (_n, qs) => {
     const r = await GET(get(qs));
     expect(r.status).toBe(400);
