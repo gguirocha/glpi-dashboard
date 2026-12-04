@@ -107,3 +107,77 @@ describe('POST /api/projetos', () => {
     expect(JSON.stringify(await r.json())).not.toContain('detalhe-secreto');
   });
 });
+
+// ---- GET /api/projetos?titulo= — busca por título (PRJ-2026-106, mudança nº 2) ----
+import { GET } from '../route';
+
+const get = (qs: string) => new NextRequest(`http://localhost/api/projetos${qs}`, { method: 'GET' });
+function cadeia(resultado: { data: unknown; error: unknown }) {
+  const c: Record<string, ReturnType<typeof vi.fn>> = {};
+  for (const m of ['select', 'ilike', 'order']) c[m] = vi.fn(() => c);
+  c.limit = vi.fn(() => Promise.resolve(resultado));
+  return c;
+}
+
+describe('GET /api/projetos?titulo=', () => {
+  it('sem chave válida devolve a resposta do guard e não toca no banco', async () => {
+    guard.mockResolvedValue({ ok: false, response: NextResponse.json({ error: 'Não autorizado' }, { status: 401 }) });
+    const r = await GET(get('?titulo=9920'));
+    expect(r.status).toBe(401);
+    expect(admin.from).not.toHaveBeenCalled();
+  });
+
+  it('busca por trecho do título, no máximo 20, mais recentes primeiro', async () => {
+    const c = cadeia({ data: [{ id: 7, code: 'PRJ-2026-007', title: 'Rotina 9920', owner: 'Ana', phase: 'execucao' }], error: null });
+    admin.from.mockReturnValue(c);
+    const r = await GET(get('?titulo=%20rotina%209920%20'));
+    expect(r.status).toBe(200);
+    expect(r.headers.get('Cache-Control')).toBe('no-store');
+    expect(await r.json()).toEqual({ projects: [{ id: 7, code: 'PRJ-2026-007', title: 'Rotina 9920', owner: 'Ana', phase: 'execucao' }] });
+    expect(admin.from).toHaveBeenCalledWith('dashboard_projects');
+    expect(c.ilike).toHaveBeenCalledWith('title', '%rotina 9920%');
+    expect(c.order).toHaveBeenCalledWith('id', { ascending: false });
+    expect(c.limit).toHaveBeenCalledWith(20);
+  });
+
+  it('curingas do usuário (% _ e barra invertida) são escapados', async () => {
+    const c = cadeia({ data: [], error: null });
+    admin.from.mockReturnValue(c);
+    const barra = String.fromCharCode(92);
+    await GET(get('?titulo=' + encodeURIComponent(`50%_a${barra}b`)));
+    expect(c.ilike).toHaveBeenCalledWith('title', `%50${barra}%${barra}_a${barra}${barra}b%`);
+  });
+
+  it.each([
+    ['sem titulo', ''],
+    ['titulo curto', '?titulo=a'],
+    ['titulo só espaços', '?titulo=%20%20%20'],
+    ['titulo longo', '?titulo=' + 'x'.repeat(81)],
+    ['parâmetro desconhecido', '?titulo=9920&id=1'],
+    ['titulo repetido', '?titulo=9920&titulo=9921'],
+  ])('consulta inválida (%s) -> 400 sem tocar no banco', async (_n, qs) => {
+    const r = await GET(get(qs));
+    expect(r.status).toBe(400);
+    expect(r.headers.get('Cache-Control')).toBe('no-store');
+    expect(admin.from).not.toHaveBeenCalled();
+  });
+
+  it('titulo com exatamente 80 caracteres é aceito', async () => {
+    admin.from.mockReturnValue(cadeia({ data: [], error: null }));
+    const r = await GET(get('?titulo=' + 'x'.repeat(80)));
+    expect(r.status).toBe(200);
+  });
+
+  it('banco sem dados e sem erro -> 500 (não finge "nenhum resultado")', async () => {
+    admin.from.mockReturnValue(cadeia({ data: null, error: null }));
+    const r = await GET(get('?titulo=9920'));
+    expect(r.status).toBe(500);
+  });
+
+  it('erro do banco -> 500 genérico, sem vazar a mensagem', async () => {
+    admin.from.mockReturnValue(cadeia({ data: null, error: { code: 'XX000', message: 'segredo interno' } }));
+    const r = await GET(get('?titulo=9920'));
+    expect(r.status).toBe(500);
+    expect(JSON.stringify(await r.json())).not.toContain('segredo interno');
+  });
+});
